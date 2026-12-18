@@ -1,62 +1,27 @@
 import { NextResponse } from "next/server";
-import { getStripe } from "@/lib/stripe";
 import { verifyToken } from "@/lib/token";
 
 export const runtime = "nodejs";
 
-// Reembolso integral sobre a cobrança original. Sem chargeId no token,
-// não inventamos: fica para validação manual.
+// Reembolso MANUAL por decisão de Micaela (18 dez 2026): sem tesouraria
+// na Stripe para reembolsos automáticos. Este endpoint apenas regista o
+// pedido (log estruturado) e devolve validação manual — nunca cria
+// refunds na Stripe. O processamento é feito manualmente pela equipa.
 export async function POST(req: Request) {
   try {
     const { token } = (await req.json()) as { token: string };
     const caseToken = verifyToken(token);
-    if (!caseToken.chargeId && !caseToken.paymentIntentId) {
-      return NextResponse.json({
-        status: "manual_review",
-        message:
-          "O seu pedido ficou registado e aguarda validação manual. Entraremos em contacto por email.",
-      });
-    }
-    const stripe = getStripe();
-    const chargeId =
-      caseToken.chargeId ??
-      (await stripe.paymentIntents.retrieve(caseToken.paymentIntentId!))
-        .latest_charge;
-    if (!chargeId || typeof chargeId !== "string") {
-      return NextResponse.json({
-        status: "manual_review",
-        message:
-          "O seu pedido ficou registado e aguarda validação manual. Entraremos em contacto por email.",
-      });
-    }
-    const existing = await stripe.refunds.list({ charge: chargeId, limit: 20 });
-    const already = existing.data.find(
-      (r) =>
-        r.metadata?.caseRef === caseToken.caseRef &&
-        (r.status === "succeeded" || r.status === "pending"),
-    );
-    if (already) {
-      return NextResponse.json({
-        status: "already_refunded",
-        message: "O reembolso deste caso já foi processado.",
-      });
-    }
-    const refund = await stripe.refunds.create(
-      {
-        charge: chargeId,
-        amount: caseToken.paidAmountCents,
-        metadata: {
-          caseRef: caseToken.caseRef,
-          orderNumber: caseToken.orderNumber,
-        },
-      },
-      { idempotencyKey: `resolucao-refund-${caseToken.caseRef}` },
-    );
+    console.log(JSON.stringify({
+      event: "refund_manual_request",
+      caseRef: caseToken.caseRef,
+      orderNumber: caseToken.orderNumber,
+      paidAmountCents: caseToken.paidAmountCents,
+      at: new Date().toISOString(),
+    }));
     return NextResponse.json({
-      status: "refunded",
-      refundId: refund.id,
+      status: "manual_review",
       message:
-        "Reembolso processado para o método de pagamento original. Pode demorar 5–10 dias úteis a aparecer, conforme o banco.",
+        "O seu pedido de reembolso ficou registado. Vamos processá-lo manualmente e confirmamos por email assim que estiver feito.",
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erro inesperado";
