@@ -14,7 +14,13 @@ const clean = (v: unknown, max = 200) =>
 
 // Sem morada de entrega não há expedição possível: validar no servidor
 // antes de criar qualquer cobrança, para nunca repetir "pago sem entrega".
-export function parseDelivery(input: unknown): DeliveryDetails {
+const MESSAGES = {
+  pt: ["Indique o nome de entrega.","Indique um email válido para confirmação e expedição.","Indique um telefone de contacto para a entrega.","Indique a morada de entrega.","Indique o código postal.","Indique a localidade.","Indique o país de entrega."],
+  pl: ["Proszę podać imię i nazwisko do dostawy.","Proszę podać prawidłowy adres e-mail do potwierdzenia i wysyłki.","Proszę podać numer telefonu do dostawy.","Proszę podać adres dostawy.","Proszę podać kod pocztowy.","Proszę podać miejscowość.","Proszę podać kraj dostawy."],
+} as const;
+
+export function parseDelivery(input: unknown, locale: "pt" | "pl" = "pt"): DeliveryDetails {
+  const msg = MESSAGES[locale];
   const d = (input ?? {}) as Record<string, unknown>;
   const delivery: DeliveryDetails = {
     name: clean(d.name, 120),
@@ -26,16 +32,16 @@ export function parseDelivery(input: unknown): DeliveryDetails {
     city: clean(d.city, 100),
     country: clean(d.country, 2).toUpperCase(),
   };
-  if (delivery.name.length < 2) throw new Error("Indique o nome de entrega.");
+  if (delivery.name.length < 2) throw new Error(msg[0]);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(delivery.email))
-    throw new Error("Indique um email válido para confirmação e expedição.");
+    throw new Error(msg[1]);
   if (delivery.phone.replace(/\D/g, "").length < 6)
-    throw new Error("Indique um telefone de contacto para a entrega.");
-  if (delivery.line1.length < 4) throw new Error("Indique a morada de entrega.");
-  if (!delivery.postalCode) throw new Error("Indique o código postal.");
-  if (!delivery.city) throw new Error("Indique a localidade.");
+    throw new Error(msg[2]);
+  if (delivery.line1.length < 4) throw new Error(msg[3]);
+  if (!delivery.postalCode) throw new Error(msg[4]);
+  if (!delivery.city) throw new Error(msg[5]);
   if (!/^[A-Z]{2}$/.test(delivery.country))
-    throw new Error("Indique o país de entrega.");
+    throw new Error(msg[6]);
   return delivery;
 }
 
