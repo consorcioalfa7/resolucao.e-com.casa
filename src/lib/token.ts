@@ -11,7 +11,23 @@ export interface CaseToken {
   paidAmountCents: number;
   chargeId?: string;
   paymentIntentId?: string;
+  name?: string;
+  email?: string;
   exp: number; // epoch ms
+}
+
+// Token v2 compacto: chaves curtas e exp em segundos, para links curtos
+// /r/<token> apresentáveis em email. A verificação aceita v1 (chaves longas,
+// exp em ms) e v2 — links já gerados continuam a funcionar.
+interface CompactPayload {
+  c: string;
+  o: string;
+  a: number;
+  ch?: string;
+  pi?: string;
+  n?: string;
+  m?: string;
+  e: number; // epoch segundos
 }
 
 function secret(): string {
@@ -25,9 +41,33 @@ function b64url(input: Buffer | string): string {
 }
 
 export function signToken(payload: CaseToken, signingSecret = secret()): string {
-  const body = b64url(JSON.stringify(payload));
+  const compact: CompactPayload = {
+    c: payload.caseRef,
+    o: payload.orderNumber,
+    a: payload.paidAmountCents,
+    ...(payload.chargeId ? { ch: payload.chargeId } : {}),
+    ...(payload.paymentIntentId ? { pi: payload.paymentIntentId } : {}),
+    ...(payload.name ? { n: payload.name } : {}),
+    ...(payload.email ? { m: payload.email } : {}),
+    e: Math.floor(payload.exp / 1000),
+  };
+  const body = b64url(JSON.stringify(compact));
   const sig = createHmac("sha256", signingSecret).update(body).digest();
   return `${body}.${b64url(sig)}`;
+}
+
+function normalize(raw: Record<string, unknown>): CaseToken {
+  const expRaw = Number(raw.e ?? raw.exp);
+  return {
+    caseRef: String(raw.c ?? raw.caseRef ?? ""),
+    orderNumber: String(raw.o ?? raw.orderNumber ?? ""),
+    paidAmountCents: Number(raw.a ?? raw.paidAmountCents),
+    chargeId: (raw.ch ?? raw.chargeId) as string | undefined,
+    paymentIntentId: (raw.pi ?? raw.paymentIntentId) as string | undefined,
+    name: (raw.n ?? raw.name) as string | undefined,
+    email: (raw.m ?? raw.email) as string | undefined,
+    exp: expRaw < 1e12 ? expRaw * 1000 : expRaw,
+  };
 }
 
 export function verifyToken(
@@ -42,9 +82,14 @@ export function verifyToken(
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
     throw new Error("Link inválido");
   }
-  const payload = JSON.parse(
-    Buffer.from(body, "base64url").toString("utf8"),
-  ) as CaseToken;
+  let payload: CaseToken;
+  try {
+    payload = normalize(
+      JSON.parse(Buffer.from(body, "base64url").toString("utf8")),
+    );
+  } catch {
+    throw new Error("Link inválido");
+  }
   if (
     !payload.caseRef ||
     !payload.orderNumber ||

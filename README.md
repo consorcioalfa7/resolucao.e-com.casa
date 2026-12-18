@@ -21,6 +21,19 @@ npm test
 npm run build
 ```
 
+Links curtos: o email leva `https://resolucao.e-com.casa/r/<token>`
+(token v2 compacto, chaves curtas; tokens v1 antigos continuam válidos
+em `/resolucao?token=...`). O CSV de casos aceita colunas opcionais
+`name,email` para pré-preenchimento; com `chargeId`/`paymentIntentId` e
+`STRIPE_SECRET_KEY`, o servidor busca billing/shipping da cobrança
+original à Stripe e pré-preenche nome, email, telefone e morada
+(editáveis pelo cliente, só dados do próprio caso).
+
+Email profissional: `src/lib/email-template.ts` gera HTML com botão
+"Escolher a minha resolução" + alternativa em texto, remetente/reply-to
+`support@e-com.casa` (exemplo renderizado em `docs/email-exemplo.html`).
+Nada é enviado pela app — quem dispara (Resend/Gmail) usa subject/html/text.
+
 Gerar um link de teste:
 
 ```bash
@@ -63,7 +76,10 @@ Ver `.env.example`: `STRIPE_SECRET_KEY`,
 
 - `src/lib/catalog.ts` — 36 produtos, transporte, packs (hardcoded)
 - `src/lib/pricing.ts` — cálculo do total (servidor manda nos preços)
-- `src/lib/token.ts` — link único assinado HMAC + prazos
+- `src/lib/token.ts` — link único assinado HMAC v2 compacto (+ v1) e prazos
+- `src/app/r/[token]` — rota curta do link do email
+- `src/lib/prefill.ts` — pré-preenchimento a partir da cobrança Stripe/token
+- `src/lib/email-template.ts` — email HTML com botão + texto
 - `src/app/resolucao` — página do cliente (escolha, grelha, checkout)
 - `src/app/api/checkout` — PaymentIntent diferença + transporte
 - `src/app/api/refund` — reembolso sobre a cobrança original

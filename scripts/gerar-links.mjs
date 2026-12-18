@@ -3,7 +3,7 @@
 // Uso:
 //   LINK_SIGNING_SECRET=... NEXT_PUBLIC_SITE_URL=https://resolucao.e-com.casa \
 //     node scripts/gerar-links.mjs casos.csv > links-gerados.csv
-// CSV de entrada (cabeçalho): caseRef,orderNumber,paidAmountCents,chargeId,paymentIntentId
+// CSV de entrada (cabeçalho): caseRef,orderNumber,paidAmountCents,chargeId,paymentIntentId,name,email (name/email opcionais, pré-preenchem a página)
 // O CSV de casos reais NUNCA entra no repo (está no .gitignore).
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -28,19 +28,22 @@ for (const line of lines.slice(1)) {
   if (!line.trim()) continue;
   const cols = line.split(",").map((c) => c.trim());
   const row = Object.fromEntries(header.map((h, i) => [h, cols[i] ?? ""]));
+  // Token v2 compacto (chaves curtas, exp em segundos) + rota curta /r/
   const payload = {
-    caseRef: row.caseRef,
-    orderNumber: row.orderNumber,
-    paidAmountCents: Number(row.paidAmountCents),
-    ...(row.chargeId ? { chargeId: row.chargeId } : {}),
-    ...(row.paymentIntentId ? { paymentIntentId: row.paymentIntentId } : {}),
-    exp: VOUCHER_DEADLINE,
+    c: row.caseRef,
+    o: row.orderNumber,
+    a: Number(row.paidAmountCents),
+    ...(row.chargeId ? { ch: row.chargeId } : {}),
+    ...(row.paymentIntentId ? { pi: row.paymentIntentId } : {}),
+    ...(row.name ? { n: row.name } : {}),
+    ...(row.email ? { m: row.email } : {}),
+    e: Math.floor(VOUCHER_DEADLINE / 1000),
   };
-  if (!payload.caseRef || !payload.orderNumber || !(payload.paidAmountCents > 0)) {
+  if (!payload.c || !payload.o || !(payload.a > 0)) {
     console.error(`Linha inválida ignorada: ${line}`);
     continue;
   }
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const sig = createHmac("sha256", secret).update(body).digest("base64url");
-  console.log(`${payload.caseRef},${payload.orderNumber},${base}/resolucao?token=${body}.${sig}`);
+  console.log(`${payload.c},${payload.o},${base}/r/${body}.${sig}`);
 }

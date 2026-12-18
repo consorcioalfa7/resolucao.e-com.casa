@@ -26,6 +26,11 @@ interface Props {
   caseRef: string;
   orderNumber: string;
   paidAmountCents: number;
+  customerName?: string;
+  prefill?: {
+    name: string; email: string; phone: string; line1: string;
+    line2: string; postalCode: string; city: string; country: string;
+  };
   publishableKey: string;
 }
 
@@ -36,6 +41,8 @@ export function ResolutionClient({
   caseRef,
   orderNumber,
   paidAmountCents,
+  customerName,
+  prefill,
   publishableKey,
 }: Props) {
   const voucherCents = paidAmountCents * 2;
@@ -44,14 +51,14 @@ export function ResolutionClient({
   const [cart, setCart] = useState<Record<string, number>>({});
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>("standard");
   const [delivery, setDelivery] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    line1: "",
-    line2: "",
-    postalCode: "",
-    city: "",
-    country: "PT",
+    name: prefill?.name ?? "",
+    email: prefill?.email ?? "",
+    phone: prefill?.phone ?? "",
+    line1: prefill?.line1 ?? "",
+    line2: prefill?.line2 ?? "",
+    postalCode: prefill?.postalCode ?? "",
+    city: prefill?.city ?? "",
+    country: prefill?.country || "PT",
   });
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -137,11 +144,44 @@ export function ResolutionClient({
     (prod) => filter === "todos" || prod.category === filter,
   );
 
+  const firstName = (customerName ?? "").trim().split(" ")[0];
+  const step = !choice ? 1 : totals ? 3 : 2;
+  const heroProduct = PRODUCT_BY_SLUG.get("nuralta-painel-ripado-decorativo");
+
   return (
     <>
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="eyebrow">Caso {caseRef} · Encomenda {orderNumber}</p>
+          <h1>{firstName ? `${firstName}, pedimos desculpa` : "Pedimos desculpa"} — e queremos resolver.</h1>
+          <p>
+            A sua encomenda de <strong>{eur(paidAmountCents)}</strong> apareceu
+            como «entregue» sem ter chegado. Escolha o reembolso integral ou
+            um vale de <strong>{eur(voucherCents)}</strong> para produtos como
+            o painel ripado Nuralta e acessórios de instalação.
+          </p>
+          <ul className="trust">
+            <li>🔒 Pagamento seguro processado pela Stripe</li>
+            <li>📦 Envio com rastreio real, confirmado por email</li>
+            <li>✉️ Apoio em support@e-com.casa com a referência do seu caso</li>
+          </ul>
+        </div>
+        <div className="hero-media" aria-hidden>
+          {heroProduct && (
+            <ProductThumb name={heroProduct.name} image={heroProduct.image} />
+          )}
+        </div>
+      </section>
+
+      <ol className="steps" aria-label="Passos da resolução">
+        {["Escolha", "Produtos", "Entrega e pagamento"].map((label, i) => (
+          <li key={label} className={step === i + 1 ? "active" : step > i + 1 ? "done" : ""}>
+            <span>{i + 1}</span> {label}
+          </li>
+        ))}
+      </ol>
       <section className="card">
-        <p className="eyebrow">Caso {caseRef} · Encomenda {orderNumber}</p>
-        <h1>Pedimos desculpa — e queremos resolver.</h1>
+        <h2>1 · A sua escolha</h2>
         <p>
           Nos últimos meses, problemas logísticos e de aprovisionamento fizeram
           com que algumas encomendas aparecessem como «entregues» sem terem
@@ -199,7 +239,7 @@ export function ResolutionClient({
       {choice === "vale" && (
         <>
           <section className="card">
-            <h2>Packs sugeridos para o seu vale de {eur(voucherCents)}</h2>
+            <h2>2 · Packs sugeridos para o seu vale de {eur(voucherCents)}</h2>
             <div className="grid">
               {PACKS.map((pack) => {
                 const packCents = priceCart(pack.items);
@@ -233,7 +273,7 @@ export function ResolutionClient({
           </section>
 
           <section>
-            <h2>Produtos elegíveis</h2>
+            <h2>2 · Produtos elegíveis</h2>
             <div className="tabs">
               {(
                 [
@@ -282,8 +322,8 @@ export function ResolutionClient({
             </div>
           </section>
 
-          <section className="card">
-            <h2>Resumo</h2>
+          <section className="card checkout">
+            <h2>3 · Entrega e pagamento</h2>
             {hasRipados && !kitInCart && (
               <p className="warn">
                 Vai instalar painéis? O{" "}
@@ -358,8 +398,9 @@ export function ResolutionClient({
                 </div>
                 <h3>Dados de entrega</h3>
                 <p style={{ color: "var(--muted)", fontSize: 14 }}>
-                  Confirmamos a morada antes do pagamento para a expedição
-                  real sair sem atrasos.
+                  {prefill && (prefill.name || prefill.line1)
+                    ? "Pré-preenchemos com os dados da sua encomenda original — confirme ou corrija antes de pagar."
+                    : "Confirmamos a morada antes do pagamento para a expedição real sair sem atrasos."}
                 </p>
                 {(
                   [
@@ -440,6 +481,12 @@ export function ResolutionClient({
               </>
             )}
           </section>
+          {totals && (
+            <div className="mobile-total" role="status">
+              <span>Vale {eur(totals.voucherAppliedCents)} aplicado</span>
+              <strong>Total {eur(totals.totalCents)}</strong>
+            </div>
+          )}
         </>
       )}
     </>
