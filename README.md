@@ -1,1 +1,73 @@
-# resolucao.e-com.casa
+# E-com.casa — Página de Resolução
+
+App separada, do zero, **sem base de dados e sem cupões Stripe**.
+A página gere o vale (link único assinado, reutilizável até expirar);
+a Stripe só cobra a diferença acima do vale + transporte, com checkout
+próprio e Payment Element embutido. O estado vive nos metadados Stripe
+(`caseRef`), lido pelo admin e exportado em CSV.
+
+Regras: reembolso integral OU vale de 2× o valor pago; escolha até
+23 dez 2026 23h59 (Lisboa), vale até 24 dez 2026 23h59; transporte sempre
+cobrado fora do vale (standard €6,90 / rápida €9,90 / expressa €14,90);
+total nunca é 0; catálogo hardcoded de 36 produtos (stock > 1000).
+
+## Correr localmente
+
+```bash
+npm install
+cp .env.example .env.local   # preencher com chaves de TESTE da Stripe
+npm run dev                  # http://localhost:3000
+npm test
+npm run build
+```
+
+Gerar um link de teste:
+
+```bash
+LINK_SIGNING_SECRET=<o mesmo do .env.local> \
+NEXT_PUBLIC_SITE_URL=http://localhost:3000 \
+node scripts/gerar-links.mjs scripts/casos-exemplo.csv
+```
+
+## Variáveis de ambiente
+
+Ver `.env.example`: `STRIPE_SECRET_KEY`,
+`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`,
+`LINK_SIGNING_SECRET`, `RESEND_API_KEY`, `ADMIN_PASSWORD`,
+`NEXT_PUBLIC_SITE_URL`. Nenhum valor real no repo.
+
+## Entrada em produção
+
+1. Criar repo **privado** novo e fazer push deste código (sem `.env*`,
+   sem CSV de casos reais — já estão no `.gitignore`).
+2. Ligar o repo a uma **team Vercel operacional** (não a team pausada) e
+   apontar o subdomínio `resolucao.e-com.casa` (DNS).
+3. Definir as env na Vercel com chaves **live** da conta Stripe que tem as
+   cobranças E-com.casa; gerar `LINK_SIGNING_SECRET` e `ADMIN_PASSWORD`
+   novos e fortes.
+4. Na Stripe, criar webhook para
+   `https://resolucao.e-com.casa/api/stripe/webhook` (eventos
+   `payment_intent.succeeded`, `payment_intent.payment_failed`,
+   `charge.refunded`) e copiar o signing secret para
+   `STRIPE_WEBHOOK_SECRET`.
+5. Testar primeiro em **modo test** da Stripe: gerar link com
+   `scripts/casos-exemplo.csv`, pagar com cartão de teste `4242 4242 4242 4242`,
+   confirmar metadados no Dashboard e a linha no `/admin` + CSV.
+6. Gerar os links reais a partir do CSV de casos (fora do repo) e colar
+   cada URL no email personalizado correspondente. Enviar por prioridade,
+   nunca BCC em massa.
+7. Lembretes a 21 e 23 dez só para quem não respondeu. Depois de 24 dez,
+   manter provisão para reembolsos de quem não usou o vale.
+
+## Estrutura
+
+- `src/lib/catalog.ts` — 36 produtos, transporte, packs (hardcoded)
+- `src/lib/pricing.ts` — cálculo do total (servidor manda nos preços)
+- `src/lib/token.ts` — link único assinado HMAC + prazos
+- `src/app/resolucao` — página do cliente (escolha, grelha, checkout)
+- `src/app/api/checkout` — PaymentIntent diferença + transporte
+- `src/app/api/refund` — reembolso sobre a cobrança original
+- `src/app/api/formulario` — casos sem correspondência (Resend)
+- `src/app/api/stripe/webhook` — verificação de assinatura + log
+- `src/app/admin` — registos Stripe por caseRef + export CSV
+- `scripts/gerar-links.mjs` — emite URLs assinados a partir de CSV
