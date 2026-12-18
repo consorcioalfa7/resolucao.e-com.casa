@@ -8,4 +8,7 @@ out/
 .DS_Store
 casos.csv
 links-gerados.csv
+reembolsados-12.csv
+links-reembolsados*.csv
+links-oferta*.csv
 tsconfig.tsbuildinfo

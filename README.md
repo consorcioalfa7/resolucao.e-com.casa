@@ -87,3 +87,33 @@ Ver `.env.example`: `STRIPE_SECRET_KEY`,
 - `src/app/api/stripe/webhook` — verificação de assinatura + log
 - `src/app/admin` — registos Stripe por caseRef + export CSV
 - `scripts/gerar-links.mjs` — emite URLs assinados a partir de CSV
+
+## Campanha 50% em tudo por 48H (clientes já reembolsados)
+
+Variante isolada das outras duas: rota `/m/<token>` com token assinado
+tipo `metade` (não serve em `/o/` paga-1-leva-2 nem em `/r/` resolução,
+e vice-versa), expiração = envio + 48H gravada no token. Mesma montra
+de Natal (lâmpadas primeiro, ripados, instalação no fim); desconto de
+50% em cada artigo calculado no servidor
+(`src/lib/half-pricing.ts`: unidade a pagar = `Math.round(unitCents/2)`,
+meio cêntimo arredonda para cima); transporte €6,90/€9,90/€14,90
+sempre cobrado fora do desconto; total nunca é 0. Checkout Stripe
+embutido em `/api/metade/checkout`, metadata
+`campaign: reembolsados-50-48h`.
+
+Email próprio em `src/lib/email-reembolsados.ts` (confirma o reembolso,
+5–10 dias úteis, sem obrigação; imagens lâmpada+ripado alojadas no
+domínio, as mesmas do email-oferta; exemplo renderizado em
+`docs/email-reembolsados-exemplo.html`). Nada é enviado pela app.
+
+Gerar links no momento do envio (janela de 48H), a partir do CSV
+privado fora do repo (`caseRef,nome,email,encomenda,reembolsado_eur`;
+exemplo fictício em `scripts/exemplo-reembolsados.csv`):
+
+```bash
+LINK_SIGNING_SECRET=<segredo> \
+NEXT_PUBLIC_SITE_URL=https://resolucao.e-com.casa \
+node scripts/gerar-links-reembolsados.mjs reembolsados-12.csv > links-reembolsados.csv
+```
+
+O script só imprime em stdout — não grava links nem segredos.
