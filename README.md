@@ -1,0 +1,1 @@
+# resolucao.e-com.casa
