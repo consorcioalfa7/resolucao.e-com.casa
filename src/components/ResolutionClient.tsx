@@ -43,7 +43,16 @@ export function ResolutionClient({
   const [filter, setFilter] = useState<Filter>("todos");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [shippingMethod, setShippingMethod] = useState<ShippingMethod>("standard");
-  const [email, setEmail] = useState("");
+  const [delivery, setDelivery] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    line1: "",
+    line2: "",
+    postalCode: "",
+    city: "",
+    country: "PT",
+  });
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -111,7 +120,7 @@ export function ResolutionClient({
           items,
           shippingMethod,
           attemptId: attemptId.current,
-          email: email || undefined,
+          delivery,
         }),
       });
       const data = await res.json();
@@ -347,14 +356,67 @@ export function ResolutionClient({
                   <span>Total a pagar</span>
                   <span>{eur(totals.totalCents)}</span>
                 </div>
-                <label htmlFor="email">Email para confirmação</label>
-                <input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="o-seu@email.pt"
-                />
+                <h3>Dados de entrega</h3>
+                <p style={{ color: "var(--muted)", fontSize: 14 }}>
+                  Confirmamos a morada antes do pagamento para a expedição
+                  real sair sem atrasos.
+                </p>
+                {(
+                  [
+                    ["name", "Nome completo", "text", "name"],
+                    ["email", "Email para confirmação", "email", "email"],
+                    ["phone", "Telefone", "tel", "tel"],
+                    ["line1", "Morada", "text", "street-address"],
+                    ["line2", "Complemento (opcional)", "text", "address-line2"],
+                    ["postalCode", "Código postal", "text", "postal-code"],
+                    ["city", "Localidade", "text", "address-level2"],
+                  ] as const
+                ).map(([field, label, type, autoComplete]) => (
+                  <div key={field}>
+                    <label htmlFor={`delivery-${field}`}>{label}</label>
+                    <input
+                      id={`delivery-${field}`}
+                      type={type}
+                      autoComplete={autoComplete}
+                      required={field !== "line2"}
+                      value={delivery[field]}
+                      onChange={(e) => {
+                        setDelivery((prev) => ({
+                          ...prev,
+                          [field]: e.target.value,
+                        }));
+                        setClientSecret(null);
+                        attemptId.current = crypto.randomUUID();
+                      }}
+                    />
+                  </div>
+                ))}
+                <label htmlFor="delivery-country">País</label>
+                <select
+                  id="delivery-country"
+                  autoComplete="country"
+                  value={delivery.country}
+                  onChange={(e) => {
+                    setDelivery((prev) => ({
+                      ...prev,
+                      country: e.target.value,
+                    }));
+                    setClientSecret(null);
+                    attemptId.current = crypto.randomUUID();
+                  }}
+                >
+                  <option value="PT">Portugal</option>
+                  <option value="ES">Espanha</option>
+                  <option value="FR">França</option>
+                  <option value="DE">Alemanha</option>
+                  <option value="BE">Bélgica</option>
+                  <option value="NL">Países Baixos</option>
+                  <option value="LU">Luxemburgo</option>
+                  <option value="IT">Itália</option>
+                  <option value="GB">Reino Unido</option>
+                  <option value="IE">Irlanda</option>
+                  <option value="CH">Suíça</option>
+                </select>
                 {!clientSecret ? (
                   <p style={{ marginTop: 18 }}>
                     <button

@@ -51,6 +51,7 @@ export default async function AdminPage() {
             <th>Estado</th>
             <th>Data</th>
             <th>Detalhe</th>
+            <th>Entrega</th>
           </tr>
         </thead>
         <tbody>
@@ -63,11 +64,12 @@ export default async function AdminPage() {
               <td>{r.status}</td>
               <td>{r.created.slice(0, 16).replace("T", " ")}</td>
               <td>{r.detail}</td>
+              <td>{r.delivery}</td>
             </tr>
           ))}
           {!rows.length && (
             <tr>
-              <td colSpan={7}>Sem registos ainda.</td>
+              <td colSpan={8}>Sem registos ainda.</td>
             </tr>
           )}
         </tbody>

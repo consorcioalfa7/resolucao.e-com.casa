@@ -9,6 +9,7 @@ export interface AdminRow {
   status: string;
   created: string;
   detail: string;
+  delivery: string;
 }
 
 // Sem DB: estado lido diretamente da Stripe, filtrado por metadata caseRef.
@@ -30,6 +31,20 @@ export async function listResolutionRows(): Promise<AdminRow[]> {
       status: pi.status,
       created: new Date(pi.created * 1000).toISOString(),
       detail: pi.metadata.items ?? "",
+      delivery: [
+        pi.shipping?.name,
+        pi.shipping?.address?.line1,
+        pi.shipping?.address?.line2,
+        pi.shipping?.address?.postal_code && pi.shipping?.address?.city
+          ? `${pi.shipping.address.postal_code} ${pi.shipping.address.city}`
+          : pi.shipping?.address?.city,
+        pi.shipping?.address?.country,
+        pi.shipping?.phone,
+        pi.metadata.deliveryEmail ?? pi.receipt_email,
+        pi.metadata.shippingMethod,
+      ]
+        .filter(Boolean)
+        .join(" · "),
     });
   }
   for (const refund of refunds.data) {
@@ -43,6 +58,7 @@ export async function listResolutionRows(): Promise<AdminRow[]> {
       status: refund.status ?? "",
       created: new Date(refund.created * 1000).toISOString(),
       detail: "",
+      delivery: "",
     });
   }
   return rows.sort((a, b) => b.created.localeCompare(a.created));
@@ -50,7 +66,8 @@ export async function listResolutionRows(): Promise<AdminRow[]> {
 
 export function rowsToCsv(rows: AdminRow[]): string {
   const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-  const header = "tipo,id,caseRef,orderNumber,valor_eur,estado,data,detalhe";
+  const header =
+    "tipo,id,caseRef,orderNumber,valor_eur,estado,data,detalhe,entrega";
   const lines = rows.map((r) =>
     [
       r.kind,
@@ -61,6 +78,7 @@ export function rowsToCsv(rows: AdminRow[]): string {
       r.status,
       r.created,
       r.detail,
+      r.delivery,
     ]
       .map((v) => esc(String(v)))
       .join(","),

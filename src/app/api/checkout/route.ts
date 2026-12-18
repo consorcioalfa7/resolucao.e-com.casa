@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { computeTotals, itemsSummary, type CartItem } from "@/lib/pricing";
 import { getStripe } from "@/lib/stripe";
 import { verifyToken, VOUCHER_DEADLINE } from "@/lib/token";
+import { parseDelivery } from "@/lib/delivery";
 import type { ShippingMethod } from "@/lib/catalog";
 
 export const runtime = "nodejs";
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
       items: CartItem[];
       shippingMethod: ShippingMethod;
       attemptId: string;
-      email?: string;
+      delivery?: unknown;
     };
     const caseToken = verifyToken(body.token);
     if (Date.now() > VOUCHER_DEADLINE) {
@@ -25,6 +26,7 @@ export async function POST(req: Request) {
         { status: 410 },
       );
     }
+    const delivery = parseDelivery(body.delivery);
     const voucherCents = caseToken.paidAmountCents * 2;
     const totals = computeTotals(body.items, voucherCents, body.shippingMethod);
     const stripe = getStripe();
@@ -33,7 +35,18 @@ export async function POST(req: Request) {
         amount: totals.totalCents,
         currency: "eur",
         automatic_payment_methods: { enabled: true },
-        receipt_email: body.email || undefined,
+        receipt_email: delivery.email,
+        shipping: {
+          name: delivery.name,
+          phone: delivery.phone,
+          address: {
+            line1: delivery.line1,
+            line2: delivery.line2,
+            postal_code: delivery.postalCode,
+            city: delivery.city,
+            country: delivery.country,
+          },
+        },
         description: `Resolução ${caseToken.caseRef} — diferença + transporte`,
         metadata: {
           caseRef: caseToken.caseRef,
@@ -42,6 +55,7 @@ export async function POST(req: Request) {
           productsCents: String(totals.productsCents),
           shippingCents: String(totals.shippingCents),
           shippingMethod: totals.shippingMethod,
+          deliveryEmail: delivery.email,
           items: itemsSummary(body.items),
         },
       },
