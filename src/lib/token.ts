@@ -84,9 +84,10 @@ export function verifyToken(
   }
   let payload: CaseToken;
   try {
-    payload = normalize(
-      JSON.parse(Buffer.from(body, "base64url").toString("utf8")),
-    );
+    const raw = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    // Tokens de outras campanhas (ex.: oferta "bogo") não são resolução.
+    if (raw.t) throw new Error("Link inválido");
+    payload = normalize(raw);
   } catch {
     throw new Error("Link inválido");
   }
